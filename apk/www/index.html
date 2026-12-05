@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fil d'Or</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; min-height: 100vh; display: grid; place-items: center; background: #1CABE2; color: #fff; text-align: center; padding: 2rem; }
+  h1 { margin: 0 0 .5rem; }
+  p { max-width: 32ch; margin: .4rem auto; line-height: 1.45; }
+  button { margin-top: 1.2rem; font: inherit; font-weight: 700; padding: .8rem 1.4rem; border: 0; border-radius: 10px; background: #FFC20E; color: #2D2926; }
+  .fil { width: 64px; height: 4px; background: #FFC20E; border-radius: 2px; margin: 1rem auto; animation: f 1.2s ease-in-out infinite alternate; }
+  @keyframes f { from { width: 24px; } to { width: 96px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Fil d'Or</h1>
+  <div class="fil" aria-hidden="true"></div>
+  <p id="message">Ouverture…</p>
+  <button id="reessayer" hidden>Réessayer</button>
+</main>
+<script>
+// L'application ne garde pas l'adresse du site en dur : elle la lit dans l'annuaire public (dépôt fildor-togo/public, qui ne contient pas le code).
+// Si l'hébergement change, on modifie serveur.json et toutes les applications déjà installées suivent,
+// sans réinstaller. Sans réseau, elle rouvre la dernière adresse connue : le site, déjà gardé sur le téléphone,
+// s'ouvre hors ligne.
+(function () {
+  var ANNUAIRE = 'https://raw.githubusercontent.com/fildor-togo/public/main/serveur.json'
+  var DEFAUT = 'https://fildor.onrender.com'
+  var CLE = 'fildor.site'
+  var message = document.getElementById('message')
+  var bouton = document.getElementById('reessayer')
+
+  function valide(adresse) {
+    try { var u = new URL(adresse); return u.protocol === 'https:' ? u.origin : null } catch (e) { return null }
+  }
+  function ouvrir(adresse) { window.location.replace(adresse + '/') }
+  function connue() { try { return valide(localStorage.getItem(CLE) || '') } catch (e) { return null } }
+
+  function demarrer() {
+    bouton.hidden = true
+    message.textContent = 'Ouverture…'
+    var derniere = connue()
+    var fini = false
+    var minuterie = setTimeout(function () {
+      // Pas de réponse de l'annuaire (réseau faible ou absent) : on ouvre la dernière adresse connue.
+      if (fini) return
+      fini = true
+      if (derniere) ouvrir(derniere)
+      else { message.textContent = 'Première ouverture : connectez-vous au réseau une fois. Ensuite l’application fonctionne aussi sans réseau.'; bouton.hidden = false }
+    }, 6000)
+    fetch(ANNUAIRE + '?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null })
+      .then(function (d) {
+        if (fini) return
+        fini = true
+        clearTimeout(minuterie)
+        var adresse = valide((d && d.site) || '') || derniere || DEFAUT
+        try { localStorage.setItem(CLE, adresse) } catch (e) { /* stockage indisponible */ }
+        ouvrir(adresse)
+      })
+      .catch(function () {
+        if (fini) return
+        fini = true
+        clearTimeout(minuterie)
+        if (derniere) ouvrir(derniere)
+        else { message.textContent = 'Première ouverture : connectez-vous au réseau une fois. Ensuite l’application fonctionne aussi sans réseau.'; bouton.hidden = false }
+      })
+  }
+  bouton.addEventListener('click', demarrer)
+  demarrer()
+})()
+</script>
+</body>
+</html>
