@@ -1,0 +1,15 @@
+{
+  "name": "fildor-bureau",
+  "version": "1.3.0",
+  "description": "Fil d'Or pour Windows : fonctionne sans réseau, envoie les données quand le réseau revient.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "author": "Équipe Fil d'Or",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@electron/packager": "^18.3.6",
+    "electron": "^33.2.1"
+  }
+}
