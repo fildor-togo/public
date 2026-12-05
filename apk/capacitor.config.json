@@ -1,0 +1,23 @@
+{
+  "appId": "tg.fildor.app",
+  "appName": "Fil d'Or",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false,
+    "allowNavigation": [
+      "*.onrender.com",
+      "*.up.railway.app",
+      "*.railway.app",
+      "*.fly.dev",
+      "*.koyeb.app",
+      "*.azurewebsites.net",
+      "*.github.io",
+      "*.tg"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "appendUserAgent": "FilDorApp"
+}
