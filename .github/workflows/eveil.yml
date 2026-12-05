@@ -1,0 +1,20 @@
+name: Garder Fil d'Or eveille
+
+# Le site gratuit s'endort apres 15 minutes sans visite. Toutes les 5 minutes, on l'appelle :
+# le jury l'ouvre ainsi tout de suite. L'adresse est lue dans serveur.json (meme fichier que les applications).
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Appeler le site
+        run: |
+          SITE=$(curl -s https://raw.githubusercontent.com/fildor-togo/public/main/serveur.json | python3 -c "import json,sys; print(json.load(sys.stdin)['site'])")
+          echo "Site : $SITE"
+          curl -s -o /dev/null -w "sante %{http_code} en %{time_total}s\n" --max-time 120 "$SITE/sante" || true
+          curl -s -o /dev/null -w "serveur %{http_code} en %{time_total}s\n" --max-time 120 "$SITE/api/public/cle-qr" || true
