@@ -1,0 +1,65 @@
+name: Logiciel Windows
+
+# Construit FilDor.exe et publie le zip dans les Releases de ce dépôt (étiquette bureau-latest).
+# Le site embarqué est copié depuis le site en ligne (adresse dans serveur.json) : le logiciel s'ouvre sans réseau,
+# puis se met à jour tout seul quand le réseau est là.
+on:
+  workflow_dispatch:
+  push:
+    paths: ["bureau/**", ".github/workflows/windows.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Réveiller le site
+        shell: bash
+        run: |
+          SITE=$(node -e "console.log(require('./serveur.json').site)")
+          for i in 1 2 3 4 5 6 7 8; do curl -sf -o /dev/null --max-time 60 "$SITE/sante" && break; sleep 10; done
+
+      - name: Embarquer le site en ligne
+        working-directory: bureau
+        run: node recuperer-site.js
+
+      - name: Icône
+        working-directory: bureau
+        shell: bash
+        continue-on-error: true
+        run: |
+          curl -sf --max-time 60 "$(node -e "console.log(require('../serveur.json').site)")/icone-512.png" -o icone.png
+          magick icone.png -define icon:auto-resize=256,64,48,32,16 fildor.ico
+
+      - name: Assembler FilDor.exe
+        working-directory: bureau
+        shell: bash
+        run: |
+          npm install --no-audit --no-fund
+          ICONE=""; [ -f fildor.ico ] && ICONE="--icon=fildor.ico"
+          npx @electron/packager . FilDor --platform=win32 --arch=x64 --out=sortie --overwrite --no-asar $ICONE --ignore="^/sortie" --ignore="^/icone.png"
+
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path bureau/sortie/FilDor-win32-x64/* -DestinationPath Fil-dOr-Windows.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fil-dOr-Windows
+          path: Fil-dOr-Windows.zip
+
+      - name: Publier dans Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete bureau-latest --yes --cleanup-tag || true
+          gh release create bureau-latest Fil-dOr-Windows.zip --title "Fil d'Or pour Windows" --notes "Logiciel Windows de démonstration. Clic droit sur le zip, « Extraire tout », puis double-clic sur FilDor.exe. Il trouve seul l'adresse du serveur et se met à jour quand le réseau est là."

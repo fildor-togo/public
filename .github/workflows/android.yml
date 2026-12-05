@@ -1,0 +1,76 @@
+name: Application Android (APK)
+
+# Construit l'application Android et la publie dans les Releases de ce dépôt (étiquette apk-latest).
+# L'application ne contient que la page d'ouverture (apk/www) : elle lit l'adresse du site dans serveur.json
+# et affiche le site en ligne, donc elle est toujours à jour sans réinstaller.
+on:
+  workflow_dispatch:
+  push:
+    paths: ["apk/**", ".github/workflows/android.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Licences Android
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Icône (celle du site)
+        working-directory: apk
+        continue-on-error: true
+        run: |
+          mkdir -p assets
+          SITE=$(python3 -c "import json; print(json.load(open('../serveur.json'))['site'])")
+          for i in 1 2 3 4 5 6; do curl -sf --max-time 60 "$SITE/icone-512.png" -o icone.png && break; sleep 10; done
+          convert icone.png -resize 1024x1024 assets/icon-only.png
+
+      - name: Dépendances
+        working-directory: apk
+        run: npm install --no-audit --no-fund
+
+      - name: Projet Android
+        working-directory: apk
+        run: npx cap add android
+
+      - name: Icônes Android
+        working-directory: apk
+        continue-on-error: true
+        run: npx @capacitor/assets generate --android --iconBackgroundColor '#1CABE2' --iconBackgroundColorDark '#1CABE2'
+
+      - name: Synchroniser
+        working-directory: apk
+        run: npx cap sync android
+
+      - name: Construire l'APK
+        working-directory: apk/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Renommer
+        run: cp apk/android/app/build/outputs/apk/debug/app-debug.apk Fil-dOr.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fil-dOr-Android
+          path: Fil-dOr.apk
+
+      - name: Publier dans Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk-latest --yes --cleanup-tag || true
+          gh release create apk-latest Fil-dOr.apk --title "Fil d'Or pour Android" --notes "Application Android de démonstration. Ouvrez le fichier sur le téléphone et autorisez les sources inconnues si Android le demande."
