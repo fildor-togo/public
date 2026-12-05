@@ -30,15 +30,6 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
-      - name: Icône (celle du site)
-        working-directory: apk
-        continue-on-error: true
-        run: |
-          mkdir -p assets
-          SITE=$(python3 -c "import json; print(json.load(open('../serveur.json'))['site'])")
-          for i in 1 2 3 4 5 6; do curl -sf --max-time 60 "$SITE/icone-512.png" -o icone.png && break; sleep 10; done
-          convert icone.png -resize 1024x1024 assets/icon-only.png
-
       - name: Dépendances
         working-directory: apk
         run: npm install --no-audit --no-fund
@@ -47,10 +38,15 @@ jobs:
         working-directory: apk
         run: npx cap add android
 
-      - name: Icônes Android
+      - name: Icône Fil d'Or
         working-directory: apk
-        continue-on-error: true
-        run: npx @capacitor/assets generate --android --iconBackgroundColor '#1CABE2' --iconBackgroundColorDark '#1CABE2'
+        run: |
+          python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow
+          if [ ! -f icone.png ]; then
+            SITE=$(python3 -c "import json; print(json.load(open('../serveur.json'))['site'])")
+            for i in 1 2 3 4 5 6; do curl -sf --max-time 60 "$SITE/icone-512.png" -o icone.png && break; sleep 10; done
+          fi
+          python3 icones.py icone.png android/app/src/main/res
 
       - name: Synchroniser
         working-directory: apk
